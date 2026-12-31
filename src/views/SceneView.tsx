@@ -3,6 +3,7 @@ import { type Off } from '../components/Formatted';
 import { type Status, type Setting } from '../types';
 import { KIND } from '../constants';
 import { useState, useRef } from 'react';
+import { Grow, Parts, useKeyboardGap, useNarrow } from '../components/mobile';
 import { type Scene } from '../types';
 import { Thumb, usePhotos, Gallery, Viewer, mainOf } from '../components/photos';
 import { useDesk } from '../desk';
@@ -16,6 +17,9 @@ import { ScriptPage } from '../components/ScriptPage';
 import { StoryTime } from '../components/StoryTime';
 import { Formatted, Legend, useView } from '../components/Formatted';
 
+/** The part last looked at, so Next scene stays on it. */
+let lastPart = 'script';
+
 export const SceneView = ({ id }: { id: string }) => {
   const { tl, D, S, lists, project, park, place, remove, create } = useDesk(),
     s: Scene | undefined = D.scenes[id],
@@ -23,7 +27,12 @@ export const SceneView = ({ id }: { id: string }) => {
     [view, setView] = useView('desk-scene-view', 'write'),
     [off, setOff] = useState<Off>({}),
     [pic, setPic] = useState<string | null>(null),
-    ph = usePhotos('scenes', id);
+    ph = usePhotos('scenes', id),
+    narrow = useNarrow(),
+    [part, setPart] = useState(lastPart),
+    [typing, setTyping] = useState(false),
+    gap = useKeyboardGap(narrow && typing),
+    docked = narrow && typing && gap !== null;
   if (!s)
     return (
       <p>
@@ -90,29 +99,43 @@ export const SceneView = ({ id }: { id: string }) => {
     </div>
   );
   return (
-    <div>
+    <div className="parts" data-part={part}>
       <div className="top">
         <div>
-          <input
+          <Grow
+            single
             className="plain"
             id="title"
             aria-label="Scene title"
             value={s.title}
-            onChange={(e) => ed({ title: e.target.value })}
+            onText={(title) => ed({ title })}
           />
         </div>
-        <div className="chips">
+        <div className="chips pager">
           <button disabled={!prev} onClick={() => prev && go('scene-' + prev.id)}>
-            Previous scene
+            {narrow ? 'Previous' : 'Previous scene'}
           </button>
+          <span className="sm phone">{t.n ? `${t.n} of ${tl.live.length}` : 'Parked'}</span>
           <button disabled={!next} onClick={() => next && go('scene-' + next.id)}>
-            Next scene
+            {narrow ? 'Next' : 'Next scene'}
           </button>
         </div>
       </div>
       <FilmStrip on={id} />
+      <Parts
+        at={part}
+        set={(k) => {
+          lastPart = k;
+          setPart(k);
+        }}
+        items={[
+          ['script', 'Script'],
+          ['details', 'Details'],
+          ['photos', s.photos?.length ? `Photos (${s.photos.length})` : 'Photos'],
+        ]}
+      />
       <div className="two">
-        <section>
+        <section data-in="script">
           <div className={'slug ' + t.tone}>
             {s.ie || 'INT'}.{' '}
             {where ? (
@@ -124,7 +147,8 @@ export const SceneView = ({ id }: { id: string }) => {
             )}{' '}
             - {t.tod}
           </div>
-          <div className="cuebar">
+          {s.summary && <p className="sm phone brief">{s.summary}</p>}
+          <div className="cuebar seg">
             <button aria-pressed={view === 'write'} onClick={() => setView('write')}>
               Write
             </button>
@@ -134,26 +158,38 @@ export const SceneView = ({ id }: { id: string }) => {
             <button aria-pressed={view === 'colour'} onClick={() => setView('colour')}>
               Formatted view
             </button>
-            {view === 'write' && (
-              <>
-                {(s.people || [])
-                  .filter((x) => D.people[x])
-                  .map((x) => (
-                    <button
-                      key={x}
-                      title="Insert this character’s name"
-                      onClick={() => insert(nick(D.people[x]).toUpperCase() + '\n')}
-                    >
-                      {nick(D.people[x])}
-                    </button>
-                  ))}
-                <button onClick={() => insert('CUT TO:\n\n')}>Cut to</button>
-              </>
-            )}
           </div>
+          {view === 'write' && (
+            // Keeping the press from taking focus leaves the keyboard open.
+            <div
+              className={'cuebar cues' + (docked ? ' docked' : '')}
+              style={docked ? { bottom: gap } : undefined}
+              onMouseDown={(e) => e.preventDefault()}
+            >
+              {(s.people || [])
+                .filter((x) => D.people[x])
+                .map((x) => (
+                  <button
+                    key={x}
+                    title="Insert this character’s name"
+                    onClick={() => insert(nick(D.people[x]).toUpperCase() + '\n')}
+                  >
+                    {nick(D.people[x])}
+                  </button>
+                ))}
+              <button onClick={() => insert('CUT TO:\n\n')}>Cut to</button>
+              {docked && (
+                <button className="main" onClick={() => ta.current?.blur()}>
+                  Done
+                </button>
+              )}
+            </div>
+          )}
           {view === 'write' ? (
-            <textarea
-              ref={ta}
+            <Grow
+              box={ta}
+              onFocus={() => setTyping(true)}
+              onBlur={() => setTyping(false)}
               id="script"
               className="script"
               aria-label="Script"
@@ -162,7 +198,7 @@ export const SceneView = ({ id }: { id: string }) => {
                 'Describe the action in plain lines.\n\nJACK\n(quietly)\nPut a name in capitals, then the dialogue underneath.'
               }
               value={s.script || ''}
-              onChange={(e) => ed({ script: e.target.value })}
+              onText={(script) => ed({ script })}
             />
           ) : view === 'colour' ? (
             <>
@@ -191,7 +227,7 @@ export const SceneView = ({ id }: { id: string }) => {
             </p>
           ))}
         </section>
-        <aside className="side">
+        <aside className="side" data-in="details">
           <Field id="summary" label="What happens" rows={5} value={s.summary} onChange={(v) => ed({ summary: v })} />
           <Field id="why" label="Why the film needs it" rows={3} value={s.why} onChange={(v) => ed({ why: v })} />
           <div className="f">
@@ -315,7 +351,9 @@ export const SceneView = ({ id }: { id: string }) => {
           </div>
         </aside>
       </div>
-      <Gallery p={s} ph={ph} open={setPic} />
+      <div data-in="photos">
+        <Gallery p={s} ph={ph} open={setPic} />
+      </div>
       {pic && <Viewer p={s} ph={ph} at={pic} open={setPic} />}
     </div>
   );

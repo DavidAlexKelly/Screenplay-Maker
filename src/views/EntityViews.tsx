@@ -1,5 +1,6 @@
 import { type EntityCol, type Person, type HasPhotos, type Place } from '../types';
 import { useState } from 'react';
+import { Grow, Parts, useNarrow } from '../components/mobile';
 import { Thumb, usePhotos, Hero, Gallery, Viewer } from '../components/photos';
 import { useDesk } from '../desk';
 import { clock } from '../lib/time';
@@ -27,7 +28,7 @@ export const EntityList = ({ col }: { col: EntityCol }) => {
   if (col !== 'notes') rows.sort((a, b) => b.sc.length - a.sc.length);
   return (
     <div>
-      <div className="top">
+      <div className="top line">
         <h1>{K.many}</h1>
         <button className="main" onClick={() => go(K.k + '-' + create(col))}>
           Add {K.one}
@@ -87,7 +88,9 @@ export const EntityPage = ({ col, id }: { col: EntityCol; id: string }) => {
     K = KIND[col],
     p = (D[col] as Record<string, AnyEntity | undefined>)[id],
     [pic, setPic] = useState<string | null>(null),
-    ph = usePhotos(col, id);
+    ph = usePhotos(col, id),
+    narrow = useNarrow(),
+    [part, setPart] = useState('details');
   if (!p)
     return (
       <p>
@@ -102,27 +105,33 @@ export const EntityPage = ({ col, id }: { col: EntityCol; id: string }) => {
     const n = parseFloat(v);
     return Number.isFinite(n) ? n : null;
   };
+  const del = (
+    <button className="danger" onClick={() => remove(col, id)}>
+      Delete {K.one}
+    </button>
+  );
   return (
-    <div>
-      <p style={{ marginBottom: 10 }}>
-        <a href={'#' + col}>{K.many}</a>
-      </p>
+    <div className="parts" data-part={part}>
+      {!narrow && (
+        <p style={{ marginBottom: 10 }}>
+          <a href={'#' + col}>{K.many}</a>
+        </p>
+      )}
       <div className={'head ' + col}>
         <Hero p={p} ph={ph} col={col} open={setPic} />
         <div>
           <div className="top">
             <div>
-              <input
+              <Grow
+                single
                 className="plain"
                 id="name"
                 aria-label="Name"
                 value={p.name}
-                onChange={(e) => ed({ name: e.target.value })}
+                onText={(name) => ed({ name })}
               />
             </div>
-            <button className="danger" onClick={() => remove(col, id)}>
-              Delete {K.one}
-            </button>
+            {!narrow && del}
           </div>
           <p style={{ marginBottom: 14 }}>{col === 'people' ? p.role : col === 'places' ? p.area : p.type}</p>
           <Seen scenes={live} />
@@ -133,8 +142,17 @@ export const EntityPage = ({ col, id }: { col: EntityCol; id: string }) => {
           </p>
         </div>
       </div>
+      <Parts
+        at={part}
+        set={setPart}
+        items={[
+          ['details', 'Details'],
+          ['scenes', `Scenes (${sc.length})`],
+          ['photos', p.photos?.length ? `Photos (${p.photos.length})` : 'Photos'],
+        ]}
+      />
       <div className="two" style={{ marginTop: 20 }}>
-        <div className="side">
+        <div className="side" data-in="details">
           {col === 'notes' && (
             <>
               <Field id="type" label="Type">
@@ -177,13 +195,17 @@ export const EntityPage = ({ col, id }: { col: EntityCol; id: string }) => {
           )}
         </div>
         <aside className="side">
-          <div>
+          <div data-in="scenes">
             <h3>{sc.length ? plural(sc.length, 'scene') : 'Not in any scene yet'}</h3>
             <SceneLinks scenes={sc} />
           </div>
-          {col === 'people' && <Swatches p={p} set={(h) => ed({ hue: h })} />}
           {col === 'people' && (
-            <div className="f">
+            <div data-in="details">
+              <Swatches p={p} set={(h) => ed({ hue: h })} />
+            </div>
+          )}
+          {col === 'people' && (
+            <div className="f" data-in="details">
               <h3>Relationships</h3>
               {rel.map((r, i) => (
                 <div key={r.to} className="f">
@@ -215,7 +237,7 @@ export const EntityPage = ({ col, id }: { col: EntityCol; id: string }) => {
             </div>
           )}
           {col !== 'people' && (
-            <div>
+            <div data-in="scenes">
               <h3>Characters seen here</h3>
               <div className="chips" style={{ marginTop: 6 }}>
                 {[...new Set(sc.flatMap((s) => s.people || []))]
@@ -228,9 +250,12 @@ export const EntityPage = ({ col, id }: { col: EntityCol; id: string }) => {
               </div>
             </div>
           )}
+          {narrow && <div data-in="details">{del}</div>}
         </aside>
       </div>
-      <Gallery p={p} ph={ph} open={setPic} />
+      <div data-in="photos">
+        <Gallery p={p} ph={ph} open={setPic} />
+      </div>
       {pic && <Viewer p={p} ph={ph} at={pic} open={setPic} />}
     </div>
   );

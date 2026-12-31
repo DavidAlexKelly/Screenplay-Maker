@@ -149,7 +149,7 @@ export const FilmsPage = ({
     <main>
       <div className="top">
         <h1>Your films</h1>
-        <div className="chips">
+        <div className="chips starts">
           <button className="main" onClick={() => start({ k: 'new' })}>
             New film
           </button>

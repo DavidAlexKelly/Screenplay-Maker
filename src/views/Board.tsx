@@ -1,4 +1,7 @@
+import { useView } from '../components/Formatted';
+import { MoveSheet, PARK, useHandleDrag } from '../components/Moving';
 import { SceneCard } from '../components/SceneCard';
+import { Grow } from '../components/mobile';
 import { type Scene, type Act } from '../types';
 import { type DragEvent, useState } from 'react';
 import { useDesk } from '../desk';
@@ -9,12 +12,19 @@ import { STATUS } from '../constants';
 import { StripKey, FilmStrip } from '../components/strips';
 
 export const Board = () => {
-  const { tl, project, S, lists, addScene, place, park } = useDesk();
+  const { tl, project, S, lists, addScene, place, park, say } = useDesk();
   const [q, setQ] = useState(''),
     [who, setWho] = useState(''),
     [st, setSt] = useState(''),
     [drag, setDrag] = useState<string | null>(null),
-    [ov, setOv] = useState('');
+    [ov, setOv] = useState(''),
+    [moving, setMoving] = useState<string | null>(null),
+    [size, setSize] = useView('desk-cards', 'full');
+  const hand = useHandleDrag((id, to) => {
+    if (to.act === PARK) return park(id);
+    place(id, to.act, to.before);
+    say('Scene moved', true);
+  });
   const hit = (s: Scene) =>
     (!q || (s.title + ' ' + s.summary + ' ' + s.script).toLowerCase().includes(q.toLowerCase())) &&
     (!who || (s.people || []).includes(who) || s.place === who) &&
@@ -41,23 +51,37 @@ export const Board = () => {
     },
   });
   const setActs = (acts: Act[]) => S.edit('project', 'main', { acts });
+  const card = (s: Scene) => (
+    <SceneCard
+      key={s.id}
+      s={s}
+      drag={drag ?? hand.held?.s.id ?? null}
+      setDrag={setDrag}
+      drop={drop}
+      edge={hand.held?.to?.mark === s.id && hand.held.s.id !== s.id ? (hand.held.to.after ? 'after' : 'before') : ''}
+      onGrab={hand.start}
+      onMove={(id) => !hand.moved.current && setMoving(id)}
+    />
+  );
   const written = tl.live.filter((s) => (s.script || '').trim()).length;
   return (
     <div>
       <div className="top">
         <div>
-          <input
+          <Grow
+            single
             className="plain"
             aria-label="Film title"
             value={project.title}
-            onChange={(e) => S.edit('project', 'main', { title: e.target.value })}
+            onText={(title) => S.edit('project', 'main', { title })}
           />
-          <input
+          <Grow
+            single
+            className="logline"
             aria-label="Logline"
             placeholder="One-sentence version of the story"
             value={project.logline || ''}
-            onChange={(e) => S.edit('project', 'main', { logline: e.target.value })}
-            style={{ marginTop: 6 }}
+            onText={(logline) => S.edit('project', 'main', { logline })}
           />
         </div>
         <div className="stats">
@@ -108,6 +132,13 @@ export const Board = () => {
             </option>
           ))}
         </select>
+        <button
+          className="phone"
+          aria-pressed={size === 'titles'}
+          onClick={() => setSize(size === 'titles' ? 'full' : 'titles')}
+        >
+          Titles only
+        </button>
         <StripKey />
       </div>
       {project.acts.map((a) => {
@@ -115,13 +146,14 @@ export const Board = () => {
           list = all.filter(hit),
           d = all.reduce((n, s) => n + tl.by[s.id].dur, 0);
         return (
-          <section key={a.id} {...zone(a.id, a.id, false)}>
+          <section className={'act-sec ' + size} data-act={a.id} key={a.id} {...zone(a.id, a.id, false)}>
             <div className="acthead">
-              <input
+              <Grow
+                single
                 className="plain act"
                 aria-label="Act name"
                 value={a.name}
-                onChange={(e) => setActs(project.acts.map((x) => (x.id === a.id ? { ...x, name: e.target.value } : x)))}
+                onText={(name) => setActs(project.acts.map((x) => (x.id === a.id ? { ...x, name } : x)))}
               />
               <span>
                 {plural(all.length, 'scene')}, {clock(d)}
@@ -134,11 +166,9 @@ export const Board = () => {
               )}
             </div>
             <div className="cards">
-              {list.map((s) => (
-                <SceneCard key={s.id} s={s} drag={drag} setDrag={setDrag} drop={drop} />
-              ))}
+              {list.map(card)}
               {!list.length && (
-                <p className="sm">{all.length ? 'No scenes match the filters.' : 'Drag a scene here, or add one.'}</p>
+                <p className="sm">{all.length ? 'No scenes match the filters.' : 'No scenes in this act yet.'}</p>
               )}
             </div>
           </section>
@@ -147,17 +177,23 @@ export const Board = () => {
       <p style={{ marginTop: 18 }}>
         <button onClick={() => setActs([...project.acts, { id: newId(), name: 'New act' }])}>Add act</button>
       </p>
-      <section className={'drop' + (ov === 'park' ? ' over' : '')} {...zone('park', '', true)}>
+      <section
+        data-act={PARK}
+        className={'drop ' + size + (ov === 'park' || hand.held?.to?.act === PARK ? ' over' : '')}
+        {...zone('park', '', true)}
+      >
         <h2>Parked scenes</h2>
         <p className="sm" style={{ margin: '4px 0 12px' }}>
-          Drag scenes here to take them out of the film without losing them. They don’t count towards the running time.
+          Move scenes here to take them out of the film without losing them. They don’t count towards the running time.
         </p>
-        <div className="cards">
-          {tl.parked.filter(hit).map((s) => (
-            <SceneCard key={s.id} s={s} drag={drag} setDrag={setDrag} drop={drop} />
-          ))}
-        </div>
+        <div className="cards">{tl.parked.filter(hit).map(card)}</div>
       </section>
+      {hand.held && (
+        <div className="held" style={{ left: hand.held.x, top: hand.held.y }} aria-hidden="true">
+          {hand.held.s.title}
+        </div>
+      )}
+      {moving && <MoveSheet id={moving} close={() => setMoving(null)} />}
     </div>
   );
 };

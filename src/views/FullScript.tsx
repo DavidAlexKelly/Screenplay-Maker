@@ -1,5 +1,6 @@
 import { type ChangeEvent, useRef, useState } from 'react';
 import { Cast, Formatted, Legend, type Off, useView } from '../components/Formatted';
+import { Menu } from '../components/mobile';
 import { Unused } from '../components/photos';
 import { ScriptPage } from '../components/ScriptPage';
 import { useDesk } from '../desk';
@@ -81,12 +82,14 @@ export const FullScript = () => {
           <button className="main" onClick={() => void out('.txt', toFountain(tl, project, D.places))}>
             {verb} script
           </button>
-          <button onClick={() => void out('.md', toMarkdown(tl, project, D))}>{verb} beat sheet</button>
-          <button disabled={busy} onClick={() => void backup()}>
-            {busy ? 'Preparing…' : `${verb} backup`}
-          </button>
-          <button onClick={() => file.current?.click()}>Restore backup</button>
-          <Unused />
+          <Menu label="Backups and more">
+            <button onClick={() => void out('.md', toMarkdown(tl, project, D))}>{verb} beat sheet</button>
+            <button disabled={busy} onClick={() => void backup()}>
+              {busy ? 'Preparing…' : `${verb} backup`}
+            </button>
+            <button onClick={() => file.current?.click()}>Restore backup</button>
+            <Unused />
+          </Menu>
           <input
             ref={file}
             type="file"
@@ -101,7 +104,7 @@ export const FullScript = () => {
         The script exports in Fountain format, which most screenwriting apps can import. A backup holds the whole film,
         images included, and can be opened anywhere Screenplay Maker runs.
       </p>
-      <div className="cuebar">
+      <div className="cuebar seg">
         <button aria-pressed={view === 'page'} onClick={() => setView('page')}>
           Page view
         </button>
@@ -109,12 +112,25 @@ export const FullScript = () => {
           Formatted view
         </button>
       </div>
+      <select
+        className="jump"
+        aria-label="Jump to a scene"
+        value=""
+        onChange={(e) => document.getElementById('at-' + e.target.value)?.scrollIntoView()}
+      >
+        <option value="">Jump to a scene</option>
+        {tl.live.map((s) => (
+          <option key={s.id} value={s.id}>
+            {tl.by[s.id].n}. {s.title}
+          </option>
+        ))}
+      </select>
       {view === 'colour' ? (
         <>
           <Legend off={off} setOff={setOff} />
           <Cast ids={lists.people.map((p) => p.id)} />
           {tl.live.map((s) => (
-            <section key={s.id} style={{ marginTop: 26 }}>
+            <section id={'at-' + s.id} key={s.id} style={{ marginTop: 26 }}>
               <h3 style={{ marginBottom: 8 }}>
                 <a href={'#scene-' + s.id}>
                   {tl.by[s.id].n}. {s.title}
@@ -127,7 +143,7 @@ export const FullScript = () => {
       ) : (
         <div className="page">
           {tl.live.map((s) => (
-            <div key={s.id}>
+            <div id={'at-' + s.id} key={s.id}>
               <p style={{ font: '600 16px var(--cond)' }}>
                 <a href={'#scene-' + s.id}>
                   {tl.by[s.id].n}. {s.title}

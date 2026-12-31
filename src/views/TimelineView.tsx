@@ -4,7 +4,8 @@ import { useDesk } from '../desk';
 import { clock, toLocal, hhmm, dayName } from '../lib/time';
 import { plural } from '../lib/text';
 import { go } from '../constants';
-import { Length, Minutes } from '../components/fields';
+import { Minutes, Stepper } from '../components/fields';
+import { useNarrow } from '../components/mobile';
 import { StripKey } from '../components/strips';
 
 export const TimelineView = () => {
@@ -16,11 +17,11 @@ export const TimelineView = () => {
           <h1>Timeline</h1>
           <p className="sm">
             {mode === 'film'
-              ? 'Drag the right edge of a scene, or type a length. Everything after it moves.'
+              ? 'Drag the right edge of a scene, or change its length below. Everything after it moves.'
               : 'Scenes follow each other unless you fix a time. Change one and the rest shift with it.'}
           </p>
         </div>
-        <div className="chips">
+        <div className="chips seg">
           <button aria-pressed={mode === 'film'} onClick={() => setMode('film')}>
             Screen time
           </button>
@@ -39,7 +40,8 @@ const FilmTime = () => {
     [z, setZ] = useState(26),
     [live, setLive] = useState<{ id: string; v: number } | null>(null),
     px = (s: number) => (s / 60) * z,
-    at = (s: number) => 124 + px(s);
+    names = useNarrow() ? 84 : 124,
+    at = (s: number) => names + px(s);
   const rows = lists.people
     .map((p) => ({ p, sc: tl.live.filter((s) => (s.people || []).includes(p.id)) }))
     .filter((r) => r.sc.length)
@@ -104,7 +106,7 @@ const FilmTime = () => {
           </div>
           {rows.map(({ p, sc }) => (
             <div key={p.id} className="lane">
-              <b>{p.name}</b>
+              <b style={{ width: names - 4 }}>{p.name}</b>
               {sc.map((s) => (
                 <i
                   key={s.id}
@@ -118,7 +120,7 @@ const FilmTime = () => {
       </div>
       <h2 style={{ margin: '26px 0 8px' }}>Running order</h2>
       <div className="scroll">
-        <table>
+        <table className="order">
           <thead>
             <tr>
               <th></th>
@@ -137,21 +139,20 @@ const FilmTime = () => {
                   <td>
                     <a href={'#scene-' + s.id}>{s.title}</a>
                   </td>
-                  <td>{clock(t.start)}</td>
+                  <td className="sm-phone">
+                    {clock(t.start)}
+                    <span className="phone"> to {clock(t.end)}</span>
+                  </td>
                   <td>
                     {s.durMode === 'script' && t.pages ? (
                       <>
                         {clock(t.dur)} <span className="sm">from script</span>
                       </>
                     ) : (
-                      <Length
-                        aria-label={'Length of ' + s.title}
-                        value={s.dur}
-                        onSave={(v) => S.edit('scenes', s.id, { dur: v })}
-                      />
+                      <Stepper name={s.title} value={s.dur} onSave={(v) => S.edit('scenes', s.id, { dur: v })} />
                     )}
                   </td>
-                  <td>{clock(t.end)}</td>
+                  <td className="wide">{clock(t.end)}</td>
                 </tr>
               );
             })}
@@ -240,7 +241,7 @@ const StoryTimeView = () => {
               <span>24:00</span>
             </div>
             <div className="scroll">
-              <table>
+              <table className="days">
                 <thead>
                   <tr>
                     <th></th>
@@ -263,8 +264,8 @@ const StoryTimeView = () => {
                           <a href={'#scene-' + s.id}>{s.title}</a>
                           {t.warn.length > 0 && <span className="warn"> Check timing</span>}
                         </td>
-                        <td>{D.places[s.place ?? '']?.name || ''}</td>
-                        <td>
+                        <td className="where-td">{D.places[s.place ?? '']?.name || ''}</td>
+                        <td data-l="Gap before">
                           {s.pinned ? (
                             <span className="sm">fixed</span>
                           ) : (
@@ -275,14 +276,14 @@ const StoryTimeView = () => {
                             />
                           )}
                         </td>
-                        <td>
+                        <td data-l="Lasts">
                           <Minutes
                             aria-label={'Story length of ' + s.title}
                             value={s.storyLen || 10}
                             onSave={(v) => S.edit('scenes', s.id, { storyLen: Math.max(1, v) })}
                           />
                         </td>
-                        <td>
+                        <td className={s.pinned ? 'fixed' : ''} data-l={s.pinned ? 'Fixed time' : 'Time'}>
                           {s.pinned ? (
                             <div style={{ display: 'flex', gap: 6 }}>
                               <input

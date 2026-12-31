@@ -196,7 +196,8 @@ export const Gallery = ({ p, ph, open }: Shown) => {
           Add images
         </Choose>
       </div>
-      <p className="sm">Drop images here, or copy one from anywhere and paste it on this page.</p>
+      <p className="sm mouse">Drop images here, or copy one from anywhere and paste it on this page.</p>
+      {!list.length && <p className="sm">No images yet.</p>}
       <div className="shots">
         {list.map((x) => (
           <figure key={x.id}>
@@ -223,7 +224,8 @@ export const Viewer = ({ p, ph, at, open }: Shown & { at: string }) => {
   const list = p.photos ?? [],
     i = list.findIndex((x) => x.id === at),
     x = list[i],
-    box = useRef<HTMLDivElement>(null);
+    box = useRef<HTMLDivElement>(null),
+    /** Where a swipe began */ from = useRef<number | null>(null);
   const step = (d: number) => open(list[(i + d + list.length) % list.length].id);
   useEffect(() => {
     box.current?.focus();
@@ -247,7 +249,15 @@ export const Viewer = ({ p, ph, at, open }: Shown & { at: string }) => {
       aria-label="Image"
       onClick={(e) => e.target === e.currentTarget && open(null)}
     >
-      <div ref={box} tabIndex={-1}>
+      <div
+        ref={box}
+        tabIndex={-1}
+        onTouchStart={(e) => (from.current = e.touches.length === 1 ? e.touches[0].clientX : null)}
+        onTouchEnd={(e) => {
+          const by = from.current === null ? 0 : e.changedTouches[0].clientX - from.current;
+          if (Math.abs(by) > 60 && list.length > 1) step(by < 0 ? 1 : -1);
+        }}
+      >
         <StoredImage id={x.id} alt={x.cap || p.name || ''} fallback={<p>This image couldn’t be found.</p>} />
         <input
           id="cap"

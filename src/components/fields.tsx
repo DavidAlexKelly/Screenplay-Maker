@@ -1,5 +1,6 @@
 import { type InputHTMLAttributes, type ReactNode } from 'react';
 import { useState } from 'react';
+import { Grow } from './mobile';
 import { clock, parseClock } from '../lib/time';
 
 interface FieldProps {
@@ -17,7 +18,9 @@ export const Field = ({ id, label, value, onChange, rows, type = 'text', childre
     <label htmlFor={id}>{label}</label>
     {children ||
       (rows ? (
-        <textarea id={id} rows={rows} value={value ?? ''} onChange={(e) => onChange?.(e.target.value)} />
+        <Grow id={id} rows={rows} value={value ?? ''} onText={(v) => onChange?.(v)} />
+      ) : type === 'text' ? (
+        <Grow single id={id} value={value ?? ''} onText={(v) => onChange?.(v)} />
       ) : (
         <input id={id} type={type} value={value ?? ''} onChange={(e) => onChange?.(e.target.value)} />
       ))}
@@ -66,6 +69,19 @@ export const Length = (p: Ready<number>) => (
     }}
     show={clock}
   />
+);
+
+/** Shorter and longer buttons beside a length, for touch. */
+export const Stepper = ({ value, onSave, name }: { value: number; onSave(v: number): void; name: string }) => (
+  <span className="step">
+    <button aria-label={`Make ${name} 15 seconds shorter`} onClick={() => onSave(Math.max(5, value - 15))}>
+      −
+    </button>
+    <Length aria-label={'Length of ' + name} value={value} onSave={onSave} />
+    <button aria-label={`Make ${name} 15 seconds longer`} onClick={() => onSave(value + 15)}>
+      +
+    </button>
+  </span>
 );
 
 export const Minutes = (p: Ready<number>) => (

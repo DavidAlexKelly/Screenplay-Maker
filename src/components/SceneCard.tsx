@@ -1,6 +1,6 @@
 import { type Scene } from '../types';
 import { StoredImage } from './photos';
-import { useState } from 'react';
+import { type PointerEvent, useState } from 'react';
 import { Thumb, mainOf } from '../components/photos';
 import { useDesk } from '../desk';
 import { clock } from '../lib/time';
@@ -12,8 +12,11 @@ interface CardProps {
   /** The scene being dragged */ drag: string | null;
   setDrag(id: string | null): void;
   drop(act: string, before: string | null, park: boolean): void;
+  /** Which edge a scene dragged by its handle would land on */ edge: 'before' | 'after' | '';
+  onGrab(e: PointerEvent<HTMLElement>, s: Scene): void;
+  onMove(id: string): void;
 }
-export const SceneCard = ({ s, drag, setDrag, drop }: CardProps) => {
+export const SceneCard = ({ s, drag, setDrag, drop, edge, onGrab, onMove }: CardProps) => {
   const { tl, D, move } = useDesk(),
     t = tl.by[s.id],
     still = mainOf(s),
@@ -21,7 +24,8 @@ export const SceneCard = ({ s, drag, setDrag, drop }: CardProps) => {
     [over, setOver] = useState(false);
   return (
     <article
-      className={'card' + (over ? ' over' : '') + (drag === s.id ? ' drag' : '')}
+      className={'card' + (over ? ' over' : '') + (drag === s.id ? ' drag' : '') + (edge && ' land-' + edge)}
+      data-scene={s.id}
       draggable={true}
       onDragStart={(e) => {
         e.dataTransfer.effectAllowed = 'move';
@@ -44,8 +48,28 @@ export const SceneCard = ({ s, drag, setDrag, drop }: CardProps) => {
       }}
     >
       <header className={t.tone}>
-        <span>{t.n ? t.n + '  ' + clock(t.start) : 'Parked'}</span>
+        <span>
+          {t.n ? (
+            <>
+              {t.n} <span className="at">{clock(t.start)}</span>
+            </>
+          ) : (
+            'Parked'
+          )}
+        </span>
         <span>{clock(t.dur)}</span>
+        <button
+          className="handle"
+          aria-label={'Move ' + s.title}
+          draggable={false}
+          onPointerDown={(e) => onGrab(e, s)}
+          onContextMenu={(e) => e.preventDefault()}
+          onClick={() => onMove(s.id)}
+        >
+          <svg viewBox="0 0 20 20" width="20" height="20" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <path d="M3 6h14M3 10h14M3 14h14" />
+          </svg>
+        </button>
       </header>
       {still && (
         <a href={'#scene-' + s.id} draggable={false} tabIndex={-1} aria-hidden="true">
@@ -59,6 +83,11 @@ export const SceneCard = ({ s, drag, setDrag, drop }: CardProps) => {
           </a>
         </h3>
         <p>{s.summary || 'No summary yet.'}</p>
+        <p className="cast phone">
+          {[where?.name, (s.people || []).flatMap((i) => (D.people[i] ? nick(D.people[i]) : [])).join(', ')]
+            .filter(Boolean)
+            .join(': ')}
+        </p>
         <div className="chips">
           {where && (
             <a className="chip place" draggable={false} href={'#place-' + s.place}>

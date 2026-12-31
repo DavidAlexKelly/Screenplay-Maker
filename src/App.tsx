@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Icon, useNarrow, useScrollMemory } from './components/mobile';
 import { KIND, go } from './constants';
 import { type Desk, DeskContext } from './desk';
 import { castOf } from './lib/cast';
@@ -16,22 +17,19 @@ import { SceneView } from './views/SceneView';
 import { TimelineView } from './views/TimelineView';
 
 const NAV = [
-  ['board', 'Beat sheet'],
-  ['timeline', 'Timeline'],
-  ['people', 'Characters'],
-  ['places', 'Places'],
-  ['notes', 'Story notes'],
-  ['script', 'Full script'],
+  ['board', 'Beat sheet', 'Beats'],
+  ['timeline', 'Timeline', 'Timeline'],
+  ['people', 'Characters', 'Characters'],
+  ['places', 'Places', 'Places'],
+  ['notes', 'Story notes', 'Notes'],
+  ['script', 'Full script', 'Script'],
 ];
 const PARENT: Record<string, string> = { scene: 'board', person: 'people', place: 'places', note: 'notes' };
 const START = '2026-06-11T09:00';
-const useHash = (moved?: () => void) => {
+const useHash = () => {
   const [hash, setHash] = useState(location.hash.slice(1));
   useEffect(() => {
-    const f = () => {
-      setHash(location.hash.slice(1));
-      moved?.();
-    };
+    const f = () => setHash(location.hash.slice(1));
     addEventListener('hashchange', f);
     return () => removeEventListener('hashchange', f);
   }, []);
@@ -67,7 +65,9 @@ const pageFor = (kind: string, id = ''): ReactNode => {
 const FilmDesk = ({ S, films, backend, fid }: { S: FilmStore; films: Films; backend: Backend; fid: string }) => {
   const st = useSyncExternalStore(S.subscribe, S.get),
     D = st.data,
-    hash = useHash(() => scrollTo(0, 0));
+    hash = useHash(),
+    narrow = useNarrow();
+  useScrollMemory(hash);
   const [toast, setToast] = useState<{ t: string; undo?: boolean } | null>(null),
     [modal, setModal] = useState<{ t: string; yes: string; run(): void } | null>(null);
   useEffect(() => {
@@ -86,6 +86,11 @@ const FilmDesk = ({ S, films, backend, fid }: { S: FilmStore; films: Films; back
     addEventListener('keydown', f);
     return () => removeEventListener('keydown', f);
   }, []);
+  // A message about the last page would sit over the next one.
+  useEffect(() => {
+    if (hash.includes('-')) setToast(null);
+    document.querySelector('.bar [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [hash]);
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(null), 7000);
@@ -221,7 +226,8 @@ const FilmDesk = ({ S, films, backend, fid }: { S: FilmStore; films: Films; back
   const cut = hash.indexOf('-'),
     kind = cut < 0 ? hash : hash.slice(0, cut),
     page = pageFor(kind, cut < 0 ? '' : hash.slice(cut + 1)),
-    here = page ? (PARENT[kind] ?? kind) : 'board';
+    here = page ? (PARENT[kind] ?? kind) : 'board',
+    up = page ? PARENT[kind] : undefined;
   const begin = () =>
     S.batch([
       {
@@ -233,14 +239,20 @@ const FilmDesk = ({ S, films, backend, fid }: { S: FilmStore; films: Films; back
   return (
     <DeskContext.Provider value={desk}>
       <div className="bar">
-        <nav aria-label="Sections">
-          <a href="#films">All films</a>
-          {NAV.map(([k, l]) => (
-            <a key={k} href={'#' + k} aria-current={here === k ? 'page' : undefined}>
-              {l}
-            </a>
-          ))}
-        </nav>
+        {narrow ? (
+          <a className="back" href={'#' + (up ?? 'films')}>
+            {up ? NAV.find(([k]) => k === up)?.[1] : 'All films'}
+          </a>
+        ) : (
+          <nav aria-label="Sections">
+            <a href="#films">All films</a>
+            {NAV.map(([k, l]) => (
+              <a key={k} href={'#' + k} aria-current={here === k ? 'page' : undefined}>
+                {l}
+              </a>
+            ))}
+          </nav>
+        )}
         <span className="save" role="status">
           {st.saving ? 'Saving…' : backend.kind === 'memory' ? 'Not saved in this window' : 'Saved'}
         </span>
@@ -268,6 +280,27 @@ const FilmDesk = ({ S, films, backend, fid }: { S: FilmStore; films: Films; back
           </div>
         )}
       </main>
+      {narrow && (
+        <nav className="tabs" aria-label="Sections">
+          {NAV.map(([k, l, short]) => (
+            <a
+              key={k}
+              href={'#' + k}
+              aria-label={l}
+              aria-current={here === k ? 'page' : undefined}
+              onClick={(e) => {
+                // Tapping the open section goes back to its top.
+                if (here !== k || up) return;
+                e.preventDefault();
+                scrollTo({ top: 0 });
+              }}
+            >
+              <Icon name={k} />
+              {short}
+            </a>
+          ))}
+        </nav>
+      )}
       {modal && (
         <div className="modal" role="dialog" aria-modal="true" aria-label="Confirm">
           <div>

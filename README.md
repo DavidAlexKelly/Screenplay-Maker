@@ -10,6 +10,7 @@ A desk for planning and writing films: scenes on a board, a script for each scen
 - **Characters, places and notes**: photo galleries with a main photo, and links to every scene they appear in.
 - **Films**: keep several, duplicate them, and restore from backups.
 - **Import a script**: PDF, Fountain or plain text, split into scenes, characters and places. Files are read in the browser and never uploaded.
+- **Works on phones**: sections along the bottom, one part of a page at a time, scenes that drag by their handle, and character names above the keyboard while you write.
 - **Export**: Fountain, Markdown, and a JSON backup that includes photos.
 
 ## Develop

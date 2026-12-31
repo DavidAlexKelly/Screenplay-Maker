@@ -1,0 +1,7 @@
+node_modules
+dist
+dist-artifact
+*.tsbuildinfo
+.vercel
+.env*
+.DS_Store

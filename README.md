@@ -1,48 +1,56 @@
 # Screenplay Maker
 
-A screenwriting workspace for planning and writing films. The app calls itself "Story desk".
+A desk for planning and writing films: scenes on a board, a script for each scene, characters, places and notes, and a timeline that moves when anything changes.
 
 ## What it does
 
-- **Films:** create, duplicate, import and delete separate films
-- **Beat sheet:** scene cards coloured by interior or exterior, day or night. Drag to reorder, or park a scene without losing it
-- **Scenes:** a script editor with a plain page view and a colour-coded formatted view
-- **Timeline:** screen time and story time, both recalculated when scenes move or change length, with a rough check that characters have time to travel
-- **Characters, places and story notes:** linked to scenes, with photos and galleries
-- **Import:** PDF (with selectable text), Fountain, plain text or pasted script
-- **Export:** Fountain script, Markdown beat sheet and JSON backup
+- **Board**: every scene as a card, grouped by act. Drag to reorder.
+- **Scenes**: script, length, story time, place and people. Write in plain text, or read it in the **Formatted view**, with a colour for each character and separate styles for description and action.
+- **Timeline**: screen time and story time. Change one scene's length and everything after it moves. It warns when a character could not travel between two scenes in time.
+- **Characters, places and notes**: photo galleries with a main photo, and links to every scene they appear in.
+- **Films**: keep several, duplicate them, and restore from backups.
+- **Import a script**: PDF, Fountain or plain text, split into scenes, characters and places. Files are read in the browser and never uploaded.
+- **Export**: Fountain, Markdown, and a JSON backup that includes photos.
 
-## Run it
+## Develop
 
-There is no build step. Serve the folder and open it in a browser:
+Needs Node 20.19 or later.
 
 ```sh
-python3 -m http.server 8000
+npm install
+npm run dev        # http://localhost:5173/screenplaymaker/
+npm test
+npm run lint
+npm run typecheck
+npm run format
 ```
 
-Then go to http://localhost:8000. Opening `index.html` directly mostly works, but the Macbeth sample needs a server. An internet connection is needed for React, htm, pdf.js and the fonts, which load from public CDNs.
+## Layout
 
-## Where data is saved
+| Folder                        | Contents                                                              |
+| ----------------------------- | --------------------------------------------------------------------- |
+| `src/lib`                     | Plain functions: script parsing, timeline, importer, exports, backups |
+| `src/storage`                 | Where films are kept, and undo                                        |
+| `src/components`, `src/views` | The interface                                                         |
+| `tests`                       | Unit tests for `lib` and `storage`                                    |
 
-The app was built to run as a Claude artifact, and uses Claude's storage there. Anywhere else it falls back:
+## Two builds
 
-| | As a Claude artifact | On its own |
-|---|---|---|
-| Films and scripts | Artifact database | This browser's localStorage |
-| Image uploads | Artifact file store | Not available |
-| Exports | Download | Copied to the clipboard |
+| Command                  | Output                  | Runs                                    |
+| ------------------------ | ----------------------- | --------------------------------------- |
+| `npm run build`          | `dist/screenplaymaker/` | As a website, under `/screenplaymaker/` |
+| `npm run build:artifact` | `dist-artifact/`        | As an artifact inside Claude            |
 
-On its own, clearing the browser's data deletes your films, so take backups from **Full script**.
+The website path is set by `BASE` in `vite.config.ts`. Change `vercel.json` with it.
 
-## Files
+## Where films are stored
 
-| File | Job |
-|---|---|
-| `model.js` | Timing, script parsing and exports. No interface code |
-| `store.js` | Saving, undo and retry for one film |
-| `films.js` | The list of films |
-| `import.js` | Script importer |
-| `formatted.js` | Colour-coded script view |
-| `photos.js` | Images and galleries |
-| `app.js` | The rest of the interface |
-| `macbeth.fountain` | Sample script: Shakespeare's public-domain text, with INT. and EXT. headings added |
+There is no server. The website keeps films and photos in the visitor's own browser (IndexedDB), so they do not follow you to another browser or device, and clearing site data removes them. **Download backup** on the Full script page saves everything to a file. **Films → New film from backup** brings it back, and also moves a film between the Claude version and the website.
+
+## Deploy
+
+Vercel builds every push to `main`. The site at davidzarragakelly.com forwards `/screenplaymaker` to this project.
+
+## Credits
+
+The sample script is Shakespeare's _Macbeth_, which is in the public domain.
